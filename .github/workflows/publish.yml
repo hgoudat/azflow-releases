@@ -7,6 +7,11 @@ run-name: "Publish Azflow from private run ${{ inputs.private_run_id }}"
 # and published to one release only after the owner approves the azflow-release environment.
 # Nothing is rebuilt. The notarized macOS DMG is attached to the same release from the Mac.
 #
+# A new release is published without the "Latest" mark. releases/latest/download/<file>, which
+# the download links and every installed app's update check read, keeps serving the previous
+# release until the macOS files and latest.json are attached and the release is marked latest
+# from the Mac (README, "How a release is published").
+#
 # Secret: PRIVATE_ARTIFACT_READ_TOKEN, a fine-grained token with Actions: read on
 # hgoudat/azflowai only.
 on:
@@ -190,5 +195,24 @@ jobs:
             echo
             echo 'The macOS app is notarized by Apple, and Windows files are signed by FAJWAH LLC. The Linux checksum list is signed by the Azflow AI Releases key. To check a download, see [Verifying downloads](https://github.com/hgoudat/azflow-releases#verifying-downloads).'
           } > notes.md
-          gh release create "$TAG" release/* --target main --title "Azflow AI ${TAG#v}" --notes-file notes.md
-          echo "Published $TAG." >> "$GITHUB_STEP_SUMMARY"
+          # Not marked latest: this release has no macOS files and no latest.json yet, and a latest
+          # release without latest.json makes every installed app's update check fail.
+          previous=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          gh release create "$TAG" release/* --target main --title "Azflow AI ${TAG#v}" --notes-file notes.md --latest=false
+          latest=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          if [[ "$latest" == "$TAG" ]]; then
+            echo "::warning::$TAG became the latest release although it was published with --latest=false."
+            if [[ -n "$previous" && "$previous" != "$TAG" ]]; then
+              gh release edit "$previous" --latest
+              latest=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+            fi
+          fi
+          {
+            echo "Published $TAG. The latest release is ${latest:-not set}."
+            if [[ "$latest" == "$TAG" ]]; then
+              echo "Attach the macOS files and latest.json at once: update checks fail until latest.json is there."
+            else
+              echo "Download links and the update feed keep serving ${latest:-nothing} until $TAG is marked latest:"
+              echo "attach the macOS files and latest.json, check them, then run \`gh release edit $TAG --latest\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

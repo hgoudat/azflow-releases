@@ -3,7 +3,7 @@
 Signed Azflow AI downloads. Each release's files are built and signed in a private repository,
 then verified again here and published only after the owner approves them.
 
-File names carry no version, so `releases/latest/download/<file>` always gives the newest
+File names carry no version, so `releases/latest/download/<file>` always gives the latest
 release. Each release's version is in its title, tag and `release*.json` files.
 
 ## macOS
@@ -17,9 +17,14 @@ release. Each release's version is in its title, tag and `release*.json` files.
 
 ## Updates
 
-From 0.4.0 the desktop app updates itself. `latest.json` on the newest release lists each
+From 0.4.0 the desktop app updates itself. `latest.json` on the latest release lists each
 platform's update file and its signature; the app accepts only files signed with the key built
-into it. It is attached last, after every other file of the release.
+into it.
+
+A new release is published without GitHub's "Latest" mark and gets it only when all its files,
+`latest.json` included, are attached and checked. Until then `releases/latest/download/<file>`
+keeps giving the previous release, so download links work and installed apps' update checks
+are answered the whole time.
 
 ## Windows
 
@@ -81,7 +86,11 @@ Every release carries a `SHA256SUMS-<platform>` file listing each download's SHA
      pinned Azflow AI Releases key, the `.deb` is a valid amd64 Debian package of this version,
      and the AppImage is an AppImage (ELF) file.
 5. The owner approves the `azflow-release` environment; all verified files are then attached
-   to one GitHub release, `vX.Y.Z`. Published files are immutable: if the release already
-   exists, every file it already has must be byte-identical, and only missing files are added.
-6. The notarized macOS DMG, the macOS update file and its `.sig`, `SHA256SUMS-macos` and
-   `release-macos.json` are then attached to the same release from the Mac, and `latest.json` last.
+   to one GitHub release, `vX.Y.Z`, published without the "Latest" mark. Published files are
+   immutable: if the release already exists, every file it already has must be byte-identical,
+   and only missing files are added.
+6. The notarized macOS DMG, the macOS update file and its `.sig`, `SHA256SUMS-macos`,
+   `release-macos.json` and `latest.json` are then attached to the same release from the Mac.
+7. When every file is there and its checksum is checked, the release is marked latest
+   (`gh release edit vX.Y.Z --latest`). From that moment the download links and the update
+   feed serve it.
